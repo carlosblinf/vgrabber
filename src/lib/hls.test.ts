@@ -7,6 +7,7 @@ import {
   parseMasterPlaylist,
   parseMediaPlaylist,
   parsePlaylist,
+  pickAudioRendition,
   urlsMatch,
 } from './hls';
 
@@ -187,5 +188,58 @@ describe('urlsMatch', () => {
   it('ignora query y hash', () => {
     expect(urlsMatch('https://a.com/x/y.m3u8?t=1', 'https://a.com/x/y.m3u8#h')).toBe(true);
     expect(urlsMatch('https://a.com/x/y.m3u8', 'https://a.com/x/z.m3u8')).toBe(false);
+  });
+});
+
+describe('selección de audio separado', () => {
+  const master = (media: string[]): string => `#EXTM3U
+${media.join('\n')}
+#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1280x720,AUDIO="aud"
+v720.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360
+v360.m3u8
+`;
+  const audioOf = (media: string[]) => masterToInfo(parseMasterPlaylist(master(media), BASE), null).variants;
+
+  it('prefiere DEFAULT=YES', () => {
+    const v = audioOf([
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="English",LANGUAGE="en",AUTOSELECT=YES,URI="en.m3u8"',
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Español",LANGUAGE="es",DEFAULT=YES,AUTOSELECT=YES,URI="es.m3u8"',
+    ]);
+    expect(v[0]?.audioUrl).toBe('https://cdn.example.com/video/es.m3u8');
+    expect(v[0]?.audioLabel).toBe('Español');
+    expect(v[0]?.separateAudio).toBe(true);
+    expect(v[1]?.audioUrl).toBeNull();
+    expect(v[1]?.separateAudio).toBe(false);
+  });
+  it('sin DEFAULT usa AUTOSELECT=YES', () => {
+    const v = audioOf([
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="a",URI="a.m3u8"',
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="b",AUTOSELECT=YES,URI="b.m3u8"',
+    ]);
+    expect(v[0]?.audioUrl).toBe('https://cdn.example.com/video/b.m3u8');
+  });
+  it('sin DEFAULT ni AUTOSELECT usa la primera', () => {
+    const v = audioOf([
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="a",URI="a.m3u8"',
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="b",URI="b.m3u8"',
+    ]);
+    expect(v[0]?.audioUrl).toBe('https://cdn.example.com/video/a.m3u8');
+  });
+  it('una rendición sin URI es audio embebido: audioUrl null y separateAudio false', () => {
+    const v = audioOf(['#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="a",DEFAULT=YES']);
+    expect(v[0]?.audioUrl).toBeNull();
+    expect(v[0]?.separateAudio).toBe(false);
+  });
+  it('ignora rendiciones sin URI aunque sean DEFAULT si otra del grupo tiene URI', () => {
+    const m = parseMasterPlaylist(
+      master([
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="emb",DEFAULT=YES',
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="sep",URI="s.m3u8"',
+      ]),
+      BASE,
+    );
+    expect(pickAudioRendition(m.renditions, 'aud')?.name).toBe('sep');
+    expect(pickAudioRendition(m.renditions, 'otro')).toBeNull();
   });
 });

@@ -5,11 +5,14 @@
 import { type ByteRange, type HlsKey, type MediaPlaylist, HlsError, parsePlaylist } from './hls';
 import { PauseGate, SpeedMeter, abortError, isAbortError, sleep, withRequestTimeout } from './engine-utils';
 import { maskUrl } from './hls-visibility';
+import { mergeFmp4 } from './fmp4-merge';
 import { transmuxTsToMp4 } from './transmux';
 import type { HlsProgressInfo } from './types';
 
 export interface HlsDownloadOptions {
   variantUrl: string;
+  /** Playlist de la pista de audio separada; si viene, se baja con el mismo motor y se une al video. */
+  audioUrl?: string | null;
   signal: AbortSignal;
   fetchFn?: typeof fetch;
   concurrency?: number;
@@ -21,6 +24,8 @@ export interface HlsDownloadOptions {
   onProgress?: (p: HlsProgressInfo) => void;
   /** Transmux TS -> MP4 (inyectable para tests). */
   transmux?: (segments: Uint8Array[]) => Uint8Array[];
+  /** Unión de dos fMP4 (inyectable para tests). */
+  merge?: (video: Uint8Array[], audio: Uint8Array[]) => Uint8Array[];
 }
 
 export interface HlsDownloadResult {
@@ -83,6 +88,12 @@ async function decrypt(data: Uint8Array, key: HlsKey, keys: Map<string, Promise<
   return new Uint8Array(plain);
 }
 
+interface Track {
+  media: MediaPlaylist;
+  init: Uint8Array | null;
+  parts: Uint8Array[];
+}
+
 export async function downloadHls(opts: HlsDownloadOptions): Promise<HlsDownloadResult> {
   const { signal, variantUrl } = opts;
   const o: Parameters<typeof fetchBytes>[2] = {
@@ -94,16 +105,21 @@ export async function downloadHls(opts: HlsDownloadOptions): Promise<HlsDownload
   };
   const concurrency = Math.max(1, opts.concurrency ?? DEFAULT_CONCURRENCY);
   const transmux = opts.transmux ?? transmuxTsToMp4;
+  const merge = opts.merge ?? mergeFmp4;
 
-  // 1. Playlist de medios
-  const playlistText = await withRequestTimeout(signal, async (s) => {
-    const res = await o.fetchFn(variantUrl, { credentials: 'include', signal: s });
-    if (!res.ok) throw new Error(`No se pudo leer la playlist (HTTP ${res.status})`);
-    return res.text();
-  });
-  const playlist = parsePlaylist(playlistText, variantUrl);
-  if (playlist.type !== 'media') throw new HlsError('La URL elegida es una master playlist; elige una calidad.', 'invalid');
-  const media: MediaPlaylist = playlist;
+  // 1. Playlists de medios (video y, si hay, audio): el progreso es un solo total.
+  const loadMedia = async (url: string): Promise<MediaPlaylist> => {
+    const text = await withRequestTimeout(signal, async (s) => {
+      const res = await o.fetchFn(url, { credentials: 'include', signal: s });
+      if (!res.ok) throw new Error(`No se pudo leer la playlist (HTTP ${res.status})`);
+      return res.text();
+    });
+    const playlist = parsePlaylist(text, url); // rechaza DRM (SAMPLE-AES) también en la pista de audio
+    if (playlist.type !== 'media') throw new HlsError('La URL elegida es una master playlist; elige una calidad.', 'invalid');
+    return playlist;
+  };
+  const videoMedia = await loadMedia(variantUrl);
+  const audioMedia = opts.audioUrl ? await loadMedia(opts.audioUrl) : null;
 
   // 2. Descarga de segmentos
   const keyCache = new Map<string, Promise<CryptoKey>>();
@@ -117,7 +133,7 @@ export async function downloadHls(opts: HlsDownloadOptions): Promise<HlsDownload
     return key ? decrypt(bytes, key, keyCache, loadKey) : bytes;
   };
 
-  const total = media.segments.length;
+  const total = videoMedia.segments.length + (audioMedia?.segments.length ?? 0);
   let done = 0;
   let progressBytes = 0;
   const meter = new SpeedMeter();
@@ -128,60 +144,83 @@ export async function downloadHls(opts: HlsDownloadOptions): Promise<HlsDownload
   };
   emit('downloading');
 
-  const init = media.initSegment ? await fetchPart(media.initSegment.url, media.initSegment.byteRange, media.initSegment.key) : null;
-  const results: (Uint8Array | undefined)[] = new Array<Uint8Array | undefined>(total);
-  let next = 0;
-  const controller = new AbortController();
-  const onAbort = (): void => controller.abort();
-  signal.addEventListener('abort', onAbort, { once: true });
-  const inner = { ...o, signal: controller.signal };
-  const worker = async (): Promise<void> => {
-    while (!controller.signal.aborted) {
-      // Pausa: no se toma ningún segmento nuevo hasta reanudar (los ya descargados se conservan).
-      if (gate) await gate.wait(controller.signal);
-      const i = next++;
-      if (i >= total) return;
-      const seg = media.segments[i];
-      if (!seg) return;
-      const bytes = await fetchBytes(seg.url, seg.byteRange, inner);
-      progressBytes += bytes.length;
-      results[i] = seg.key ? await decrypt(bytes, seg.key, keyCache, loadKey) : bytes;
-      done++;
-      emit('downloading');
-    }
-  };
-  try {
-    await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker().catch((e: unknown) => {
-      controller.abort(); // detiene al resto de workers
+  const downloadTrack = async (media: MediaPlaylist): Promise<Track> => {
+    const count = media.segments.length;
+    const init = media.initSegment ? await fetchPart(media.initSegment.url, media.initSegment.byteRange, media.initSegment.key) : null;
+    const results: (Uint8Array | undefined)[] = new Array<Uint8Array | undefined>(count);
+    let next = 0;
+    const controller = new AbortController();
+    const onAbort = (): void => controller.abort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    const inner = { ...o, signal: controller.signal };
+    const worker = async (): Promise<void> => {
+      while (!controller.signal.aborted) {
+        // Pausa: no se toma ningún segmento nuevo hasta reanudar (los ya descargados se conservan).
+        if (gate) await gate.wait(controller.signal);
+        const i = next++;
+        if (i >= count) return;
+        const seg = media.segments[i];
+        if (!seg) return;
+        const bytes = await fetchBytes(seg.url, seg.byteRange, inner);
+        progressBytes += bytes.length;
+        results[i] = seg.key ? await decrypt(bytes, seg.key, keyCache, loadKey) : bytes;
+        done++;
+        emit('downloading');
+      }
+    };
+    try {
+      await Promise.all(Array.from({ length: Math.min(concurrency, count) }, () => worker().catch((e: unknown) => {
+        controller.abort(); // detiene al resto de workers
+        throw e;
+      })));
+    } catch (e) {
+      if (signal.aborted) throw abortError();
       throw e;
-    })));
-  } catch (e) {
+    } finally {
+      signal.removeEventListener('abort', onAbort);
+    }
     if (signal.aborted) throw abortError();
-    throw e;
-  } finally {
-    signal.removeEventListener('abort', onAbort);
-  }
-  if (signal.aborted) throw abortError();
+    const parts = results.map((r) => {
+      if (!r) throw new Error('Falta un segmento al ensamblar');
+      return r;
+    });
+    return { media, init, parts };
+  };
+
+  const video = await downloadTrack(videoMedia);
+  const audio = audioMedia ? await downloadTrack(audioMedia) : null;
 
   // 3. Ensamblado
   emit('assembling');
-  const parts = results.map((r) => {
-    if (!r) throw new Error('Falta un segmento al ensamblar');
-    return r;
-  });
-  if (media.isFmp4) {
-    const chunks = init ? [init, ...parts] : parts;
-    return { blob: new Blob(chunks as BlobPart[], { type: 'video/mp4' }), ext: 'mp4' };
-  }
+  /** Cada pista como fMP4 concatenable (init + fragmentos); el TS se transmuxa por separado. */
+  const asFmp4 = (t: Track): Uint8Array[] => (t.media.isFmp4 ? (t.init ? [t.init, ...t.parts] : t.parts) : transmux(t.parts));
+
+  const videoOnly = (): HlsDownloadResult => {
+    if (video.media.isFmp4) {
+      return { blob: new Blob(asFmp4(video) as BlobPart[], { type: 'video/mp4' }), ext: 'mp4' };
+    }
+    try {
+      const mp4 = transmux(video.parts);
+      return { blob: new Blob(mp4 as BlobPart[], { type: 'video/mp4' }), ext: 'mp4' };
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : 'error desconocido';
+      return {
+        blob: new Blob(video.parts as BlobPart[], { type: 'video/mp2t' }),
+        ext: 'ts',
+        warning: `No se pudo convertir a MP4 (${reason}); se guardó como .ts.`,
+      };
+    }
+  };
+
+  if (!audio) return videoOnly();
   try {
-    const mp4 = transmux(parts);
-    return { blob: new Blob(mp4 as BlobPart[], { type: 'video/mp4' }), ext: 'mp4' };
+    const merged = merge(asFmp4(video), asFmp4(audio));
+    return { blob: new Blob(merged as BlobPart[], { type: 'video/mp4' }), ext: 'mp4' };
   } catch (e) {
+    // La descarga no se pierde: se entrega el video sin audio con un aviso (no es un error).
     const reason = e instanceof Error ? e.message : 'error desconocido';
-    return {
-      blob: new Blob(parts as BlobPart[], { type: 'video/mp2t' }),
-      ext: 'ts',
-      warning: `No se pudo convertir a MP4 (${reason}); se guardó como .ts.`,
-    };
+    const fallback = videoOnly();
+    const warning = [`No se pudo unir el audio (${reason}); se guardó solo el video.`, fallback.warning].filter(Boolean).join(' ');
+    return { ...fallback, warning };
   }
 }

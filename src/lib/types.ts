@@ -14,8 +14,12 @@ export interface HlsVariantInfo {
   height: number | null;
   /** Etiqueta legible: "720p", "1500 kbps" o "Auto". */
   label: string;
-  /** La variante no trae audio propio (audio en rendición separada). */
+  /** La variante no trae audio propio (audio en rendición separada, que se baja y se une). */
   separateAudio: boolean;
+  /** Playlist de la rendición de audio elegida; null si el audio va embebido en el video. */
+  audioUrl: string | null;
+  /** Idioma/nombre del audio elegido, solo para mostrarlo. */
+  audioLabel: string | null;
 }
 
 /** Información de un manifest HLS ya analizado por el background. */
@@ -94,7 +98,10 @@ export interface DownloadState {
   speed: number;
   error?: string;
   warning?: string;
+  /** Legado: ya no se usa para HLS soportado (el audio separado se une); siempre false. */
   separateAudio: boolean;
+  /** Playlist de audio HLS que se baja y se une con el video; solo HLS con audio separado. */
+  audioUrl?: string;
   /** Nombre pedido para descargas directas. */
   requestedFilename?: string;
   filename?: string;
@@ -158,7 +165,7 @@ export type Message =
  * `{ ok: false, error: 'unknown' | 'assembling' }`.
  */
 export type OffscreenMessage =
-  | { target: 'offscreen'; type: 'start'; id: string; kind: 'hls' | 'direct'; url: string }
+  | { target: 'offscreen'; type: 'start'; id: string; kind: 'hls' | 'direct'; url: string; audioUrl?: string }
   | { target: 'offscreen'; type: 'pause'; id: string }
   | { target: 'offscreen'; type: 'resume'; id: string }
   | { target: 'offscreen'; type: 'cancel'; id: string }

@@ -95,8 +95,8 @@ Qué hace hoy la extensión (versión 0.1.0) y cuáles son sus límites. Para el
 
 ## Limitaciones
 
-- **Audio separado**: si el master usa `#EXT-X-MEDIA TYPE=AUDIO` con URI, se descarga solo el video
-  (sin audio) y la UI avisa. Unirlos requiere un muxer (fase futura).
+- **Audio separado**: si el master usa `#EXT-X-MEDIA TYPE=AUDIO` con URI, se descarga también esa pista (DEFAULT, luego AUTOSELECT, luego la primera)
+  y se une al video en un solo MP4 sin recodificar (`fmp4-merge.ts`). Limitaciones: sin selector de idioma; si la unión falla se guarda solo el video con aviso.
 - **Live** (sin `#EXT-X-ENDLIST`): no soportado.
 - **DRM** (SAMPLE-AES, Widevine, FairPlay, etc.): no soportado, se muestra "contenido protegido".
 - **DASH** (`.mpd`): se detecta pero no se descarga ("No soportado aún").

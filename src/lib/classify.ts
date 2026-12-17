@@ -50,3 +50,15 @@ export function classifyMedia(url: string, contentType?: string | null): MediaKi
   if (DIRECT_EXT.includes(ext)) return 'direct';
   return null;
 }
+
+/**
+ * Tamaño (bytes) por debajo del cual un recurso DIRECT detectado por webRequest no se lista: son
+ * segmentos de inicialización (`init.mp4`, 700-900 B) de listas HLS fMP4, inútiles para el usuario.
+ * No aplica a los medios reportados por el content script (<video>/<audio>).
+ */
+export const MIN_DIRECT_MEDIA_BYTES = 50 * 1024;
+
+/** true si el recurso es DIRECT con tamaño conocido menor que MIN_DIRECT_MEDIA_BYTES (tamaño desconocido: se muestra). */
+export function isTinyDirectMedia(kind: MediaKind, size: number | null): boolean {
+  return kind === 'direct' && size !== null && size < MIN_DIRECT_MEDIA_BYTES;
+}

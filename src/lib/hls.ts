@@ -59,6 +59,8 @@ export interface HlsRendition {
   name: string;
   language: string | null;
   url: string | null;
+  isDefault: boolean;
+  autoselect: boolean;
 }
 
 export interface MasterPlaylist {
@@ -155,6 +157,8 @@ export function parseMasterPlaylist(text: string, baseUrl: string): MasterPlayli
         name: attrs['NAME'] ?? '',
         language: attrs['LANGUAGE'] ?? null,
         url: attrs['URI'] ? resolve(attrs['URI'], baseUrl) : null,
+        isDefault: (attrs['DEFAULT'] ?? '').toUpperCase() === 'YES',
+        autoselect: (attrs['AUTOSELECT'] ?? '').toUpperCase() === 'YES',
       });
     }
   }
@@ -297,20 +301,32 @@ export function urlsMatch(a: string, b: string): boolean {
 }
 
 /** Convierte un master ya parseado en la info que muestra el popup. */
+/** Rendición de audio separada de un grupo: DEFAULT=YES, si no AUTOSELECT=YES, si no la primera con URI. */
+export function pickAudioRendition(renditions: HlsRendition[], groupId: string): HlsRendition | null {
+  const withUri = renditions.filter((r) => r.type === 'AUDIO' && r.groupId === groupId && r.url !== null);
+  return withUri.find((r) => r.isDefault) ?? withUri.find((r) => r.autoselect) ?? withUri[0] ?? null;
+}
+
+/** Texto corto del audio elegido (idioma o nombre) para mostrar en el popup. */
+function audioLabelOf(r: HlsRendition): string | null {
+  return r.name || r.language || null;
+}
+
+/** Convierte un master ya parseado en la info que muestra el popup. */
 export function masterToInfo(master: MasterPlaylist, durationSec: number | null): HlsInfo {
-  const audioWithUri = new Set(
-    master.renditions.filter((r) => r.type === 'AUDIO' && r.url !== null).map((r) => r.groupId),
-  );
   const variants: HlsVariantInfo[] = master.variants
     .map((v) => {
       const height = v.resolution?.height ?? null;
+      const audio = v.audioGroup !== null ? pickAudioRendition(master.renditions, v.audioGroup) : null;
       return {
         url: v.url,
         bandwidth: v.bandwidth,
         resolution: v.resolution ? `${v.resolution.width}x${v.resolution.height}` : null,
         height,
         label: variantLabel({ height, bandwidth: v.bandwidth }),
-        separateAudio: v.audioGroup !== null && audioWithUri.has(v.audioGroup),
+        separateAudio: audio !== null,
+        audioUrl: audio?.url ?? null,
+        audioLabel: audio ? audioLabelOf(audio) : null,
       };
     })
     .sort((a, b) => (b.height ?? 0) - (a.height ?? 0) || (b.bandwidth ?? 0) - (a.bandwidth ?? 0));
@@ -322,7 +338,7 @@ export function masterToInfo(master: MasterPlaylist, durationSec: number | null)
 }
 
 function singleVariant(url: string): HlsVariantInfo {
-  return { url, bandwidth: null, resolution: null, height: null, label: 'Auto', separateAudio: false };
+  return { url, bandwidth: null, resolution: null, height: null, label: 'Auto', separateAudio: false, audioUrl: null, audioLabel: null };
 }
 
 export function mediaToInfo(media: MediaPlaylist, url: string): HlsInfo {

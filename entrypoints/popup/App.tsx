@@ -102,7 +102,6 @@ function DownloadRow({ d, position, ...h }: { d: DownloadState; position: number
         )}
         {d.error && <span className="error-text">{d.error}</span>}
         {d.warning && <span className="warn-text">{d.warning}</span>}
-        {d.separateAudio && <span className="warn-text">Este video tiene audio separado, aún no se une.</span>}
       </div>
       <div className="row-actions">
         {d.status === 'downloading' && <IconButton icon="pause" title="Pausar" onClick={() => h.onPause(d.id)} />}
@@ -220,7 +219,7 @@ function HlsRow({ item, edit, title, strong, onStart }: { item: MediaItem; edit:
         <span className="name" title={title || item.url}>{title || `${defaultDirectBase(item.url)}.m3u8`}</span>
         <span className="meta">{meta}</span>
         {hls?.error && <span className="error-text">{hls.error}</span>}
-        {variant?.separateAudio && <span className="warn-text">Audio separado: aún no se une.</span>}
+        {variant?.audioUrl && variant.audioLabel && <span className="meta">Audio: {variant.audioLabel}</span>}
       </div>
       {hls && !hls.error && (
         <div className="actions">

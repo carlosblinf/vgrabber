@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyMedia, isHttpUrl } from './classify';
+import { MIN_DIRECT_MEDIA_BYTES, classifyMedia, isHttpUrl, isTinyDirectMedia } from './classify';
 
 describe('isHttpUrl', () => {
   it('acepta solo http y https', () => {
@@ -39,5 +39,23 @@ describe('classifyMedia', () => {
   });
   it('detecta extensión directa con query string', () => {
     expect(classifyMedia('https://a.com/clip.WEBM?x=1.ts')).toBe('direct');
+  });
+});
+
+describe('isTinyDirectMedia', () => {
+  it('oculta DIRECT con tamaño conocido por debajo del límite', () => {
+    expect(isTinyDirectMedia('direct', 800)).toBe(true);
+    expect(isTinyDirectMedia('direct', MIN_DIRECT_MEDIA_BYTES - 1)).toBe(true);
+  });
+  it('muestra el recurso justo en el límite o por encima', () => {
+    expect(isTinyDirectMedia('direct', MIN_DIRECT_MEDIA_BYTES)).toBe(false);
+    expect(isTinyDirectMedia('direct', 5_000_000)).toBe(false);
+  });
+  it('muestra el recurso si el tamaño es desconocido', () => {
+    expect(isTinyDirectMedia('direct', null)).toBe(false);
+  });
+  it('no afecta a HLS ni DASH', () => {
+    expect(isTinyDirectMedia('hls', 100)).toBe(false);
+    expect(isTinyDirectMedia('dash', 100)).toBe(false);
   });
 });

@@ -53,7 +53,7 @@ function newJob(id: string, url: string): Job {
   return job;
 }
 
-async function run(id: string, kind: 'hls' | 'direct', url: string, retained?: Job): Promise<void> {
+async function run(id: string, kind: 'hls' | 'direct', url: string, audioUrl: string | undefined, retained?: Job): Promise<void> {
   const job = retained ?? newJob(id, url);
   if (retained) {
     // Reintento: se reutilizan los trozos, con señal y compuerta nuevas.
@@ -77,7 +77,7 @@ async function run(id: string, kind: 'hls' | 'direct', url: string, retained?: J
   let keep = false;
   try {
     if (kind === 'hls') {
-      const result = await downloadHls({ variantUrl: url, signal: controller.signal, gate, onProgress });
+      const result = await downloadHls({ variantUrl: url, audioUrl: audioUrl ?? null, signal: controller.signal, gate, onProgress });
       const objectUrl = URL.createObjectURL(result.blob);
       objectUrls.set(id, objectUrl);
       send({ type: 'engineFinished', id, objectUrl, ext: result.ext, ...(result.warning ? { warning: result.warning } : {}) });
@@ -134,11 +134,11 @@ async function run(id: string, kind: 'hls' | 'direct', url: string, retained?: J
 function startJob(msg: Extract<OffscreenMessage, { type: 'start' }>): { resumed: boolean } {
   const existing = jobs.get(msg.id);
   if (existing?.phase === 'retained') {
-    void run(msg.id, msg.kind, msg.url, existing);
+    void run(msg.id, msg.kind, msg.url, msg.audioUrl, existing);
     return { resumed: true };
   }
   if (existing) return { resumed: true }; // ya en marcha: el mensaje es un duplicado
-  void run(msg.id, msg.kind, msg.url);
+  void run(msg.id, msg.kind, msg.url, msg.audioUrl);
   return { resumed: false };
 }
 

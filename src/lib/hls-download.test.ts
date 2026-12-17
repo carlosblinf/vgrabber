@@ -251,3 +251,123 @@ describe('downloadHls: privacidad y latido', () => {
     expect(events.filter((e) => e.phase === 'downloading').length).toBeGreaterThanOrEqual(4);
   });
 });
+
+describe('downloadHls: audio separado', () => {
+  const AUDIO_PLAYLIST = `#EXTM3U
+#EXT-X-TARGETDURATION:4
+#EXT-X-MAP:URI="ainit.mp4"
+#EXTINF:4,
+a0.m4s
+#EXTINF:4,
+a1.m4s
+#EXT-X-ENDLIST`;
+  const VIDEO_PLAYLIST = `#EXTM3U
+#EXT-X-TARGETDURATION:4
+#EXT-X-MAP:URI="init.mp4"
+#EXTINF:4,
+s0.m4s
+#EXTINF:4,
+s1.m4s
+#EXT-X-ENDLIST`;
+  const files = (): Record<string, Uint8Array | string> => ({
+    [`${BASE}p.m3u8`]: VIDEO_PLAYLIST,
+    [`${BASE}init.mp4`]: bytes(1),
+    [`${BASE}s0.m4s`]: bytes(10),
+    [`${BASE}s1.m4s`]: bytes(11),
+    [`${BASE}audio.m3u8`]: AUDIO_PLAYLIST,
+    [`${BASE}ainit.mp4`]: bytes(2),
+    [`${BASE}a0.m4s`]: bytes(20),
+    [`${BASE}a1.m4s`]: bytes(21),
+  });
+  const base = { variantUrl: `${BASE}p.m3u8`, audioUrl: `${BASE}audio.m3u8`, backoffMs: 0 };
+
+  it('baja video + audio, llama al merge con ambas pistas y suma el progreso', async () => {
+    const { fn } = makeFetch(files());
+    const progress: HlsProgressInfo[] = [];
+    const seen: number[][][] = [];
+    const res = await downloadHls({
+      ...base,
+      signal: new AbortController().signal,
+      fetchFn: fn,
+      onProgress: (p) => progress.push(p),
+      merge: (v, a) => {
+        seen.push([v.flatMap((c) => [...c]), a.flatMap((c) => [...c])]);
+        return [...v, ...a];
+      },
+    });
+    expect(seen).toEqual([[[1, 10, 11], [2, 20, 21]]]);
+    expect(res.ext).toBe('mp4');
+    expect(res.warning).toBeUndefined();
+    expect(await read(res.blob)).toEqual([1, 10, 11, 2, 20, 21]);
+    expect(progress.every((p) => p.segmentsTotal === 4)).toBe(true);
+    expect(progress.filter((p) => p.phase === 'downloading').at(-1)?.segmentsDone).toBe(4);
+  });
+
+  it('si la unión falla entrega solo el video con un aviso', async () => {
+    const { fn } = makeFetch(files());
+    const res = await downloadHls({
+      ...base,
+      signal: new AbortController().signal,
+      fetchFn: fn,
+      merge: () => {
+        throw new Error('caja rara');
+      },
+    });
+    expect(await read(res.blob)).toEqual([1, 10, 11]);
+    expect(res.ext).toBe('mp4');
+    expect(res.warning).toBe('No se pudo unir el audio (caja rara); se guardó solo el video.');
+  });
+
+  it('un fallo HTTP al bajar el audio es un error enmascarado', async () => {
+    const f = files();
+    f[`${BASE}a1.m4s?token=SECRET`] = bytes(1);
+    f[`${BASE}audio.m3u8`] = AUDIO_PLAYLIST.replace('a1.m4s', 'missing.m4s?token=SECRET');
+    const { fn } = makeFetch(f);
+    const err = (await downloadHls({ ...base, signal: new AbortController().signal, fetchFn: fn, retries: 1 }).catch((e: unknown) => e)) as Error;
+    expect(err.message).toMatch(/No se pudo descargar/);
+    expect(err.message).not.toContain('SECRET');
+  });
+
+  it('se cancela durante la descarga del audio', async () => {
+    const ctl = new AbortController();
+    const f = files();
+    const { fn } = makeFetch(f);
+    const wrapped = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes('/a0.m4s')) ctl.abort();
+      return fn(input, init);
+    }) as typeof fetch;
+    const err = await downloadHls({ ...base, signal: ctl.signal, fetchFn: wrapped }).catch((e: unknown) => e);
+    expect(isAbortError(err)).toBe(true);
+  });
+
+  it('rechaza DRM en la playlist de audio', async () => {
+    const f = files();
+    f[`${BASE}audio.m3u8`] = AUDIO_PLAYLIST.replace('#EXT-X-MAP', '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="k"\n#EXT-X-MAP');
+    const { fn } = makeFetch(f);
+    await expect(downloadHls({ ...base, signal: new AbortController().signal, fetchFn: fn })).rejects.toThrow(/protegido/);
+  });
+
+  it('transmuxa por separado las pistas TS antes de unir', async () => {
+    const f: Record<string, Uint8Array | string> = {
+      [`${BASE}p.m3u8`]: TS_PLAYLIST,
+      [`${BASE}a.ts`]: bytes(1),
+      [`${BASE}b.ts`]: bytes(2),
+      [`${BASE}audio.m3u8`]: '#EXTM3U\n#EXTINF:4,\nx.ts\n#EXT-X-ENDLIST',
+      [`${BASE}x.ts`]: bytes(9),
+    };
+    const { fn } = makeFetch(f);
+    const calls: number[][] = [];
+    const res = await downloadHls({
+      ...base,
+      signal: new AbortController().signal,
+      fetchFn: fn,
+      transmux: (segs) => {
+        calls.push(segs.flatMap((s) => [...s]));
+        return [new Uint8Array([100 + calls.length])];
+      },
+      merge: (v, a) => [...v, ...a],
+    });
+    expect(calls).toEqual([[1, 2], [9]]);
+    expect(await read(res.blob)).toEqual([101, 102]);
+  });
+});

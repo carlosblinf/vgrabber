@@ -18,6 +18,7 @@ Plantilla de tarea: [TEMPLATE.md](TEMPLATE.md). Contexto del proyecto: [CLAUDE.m
 | T-005 | Título del episodio leído del player (heurística + selector por host) y campo de nombre plegable con icono de lápiz | content / popup | done |
 | T-006 | Arnés de agentes (variante liviana), `CLAUDE.md`, docs, ADRs, board, guía de colaboración, CI, guía de publicación; repo sin datos privados | docs / repo | done |
 | T-007 | Revisión independiente completa del código (agente `reviewer`, Opus, solo lectura). Veredicto **CHANGES_REQUESTED**: 3 bloqueantes y 15 no bloqueantes. Ver [hallazgos](#hallazgos-de-la-revisión-inicial-t-007) | todas | done |
+| T-021 | Unir el audio HLS separado con el video (muxer fMP4 propio, sin dependencias) y ocultar segmentos `init.mp4` (< 50 KB) del listado | lib / offscreen / popup | done (pendiente de prueba en Chrome real) |
 | T-010a | Carrera de carga en frío del service worker: la lectura de `storage.session` se memoiza en `downloads.ts` y (por pestaña) en `media-store.ts`; tests con `chrome.storage` simulado | background | done |
 | T-010b | Descargas colgadas y ciclo de vida: el offscreen responde `unknown`/`assembling`, motor perdido → error y cupo liberado, candado único para crear/cerrar el offscreen, timeout por petición (90 s), watchdog (180 s) con latidos de los motores | background / offscreen | done |
 | T-010c | Extensión de archivo segura: lista blanca de medios o `Content-Type` (nunca `.exe`/`.hta`/`.php`), `reportMedia` solo `http(s)`, saneado de caracteres de control, bidi y ancho cero | background / lib | done |
@@ -46,7 +47,6 @@ Orden recomendado. Detalle de la publicación: [chrome-web-store.md](../chrome-w
 | ID | Tarea | Capa | Estado | Depende de | Notas |
 |---|---|---|---|---|---|
 | T-020 | `Referer`/`Origin`/cookies correctos con `declarativeNetRequest` para sitios que los exigen | background | todo | ADR | Hoy esos sitios pueden fallar con 403 |
-| T-021 | Unir audio HLS separado con el video (muxer) | offscreen | todo | ADR | Hoy se baja solo el video y se avisa. Valorar `ffmpeg.wasm` vs muxer propio |
 | T-022 | Concurrencia por host, reintentos largos y `Retry-After` para servidores que transcodifican al vuelo (503) | offscreen | todo | — | Detectado con un servicio interno que respondía 503 |
 | T-023 | Escritura en streaming a disco (OPFS / File System Access) para videos largos y pausas largas | offscreen | todo | ADR | Quita el límite de memoria del Blob |
 | T-024 | Soporte DASH (`.mpd`) | offscreen | todo | T-021 | Hoy se detecta pero no se descarga |

@@ -1,4 +1,4 @@
-import { classifyMedia, isHttpUrl } from '@/src/lib/classify';
+import { classifyMedia, isHttpUrl, isTinyDirectMedia } from '@/src/lib/classify';
 import {
   DASH_UNSUPPORTED_ERROR,
   HlsError,
@@ -179,7 +179,7 @@ async function startHls(mediaId: string, variantUrl: string, baseName: string): 
   const id = crypto.randomUUID();
   // El usuario elige solo el nombre; la extensión (.mp4, o .ts si falla el transmux) la decide el motor.
   const title = sanitizeBaseName(baseName, defaultHlsBase(state.pageTitle?.title || item.pageTitle, variant.label), ['mp4', 'ts']);
-  await createDownload(newDownload({ id, kind: 'hls', mediaId, sourceUrl: variantUrl, title, quality: variant.label, separateAudio: variant.separateAudio, tabId: tab?.id }));
+  await createDownload(newDownload({ id, kind: 'hls', mediaId, sourceUrl: variantUrl, title, quality: variant.label, separateAudio: false, ...(variant.audioUrl ? { audioUrl: variant.audioUrl } : {}), tabId: tab?.id }));
   schedulePump();
   return { ok: true, id };
 }
@@ -199,7 +199,7 @@ async function startDirect(mediaId: string, url: string, baseName: string): Prom
 }
 
 function newDownload(
-  p: Pick<DownloadState, 'id' | 'kind' | 'mediaId' | 'sourceUrl' | 'title' | 'quality' | 'separateAudio'> & { requestedFilename?: string; tabId?: number },
+  p: Pick<DownloadState, 'id' | 'kind' | 'mediaId' | 'sourceUrl' | 'title' | 'quality' | 'separateAudio'> & { requestedFilename?: string; audioUrl?: string; tabId?: number },
 ): DownloadState {
   const now = Date.now();
   return { ...p, status: 'queued', queuedAt: now, segmentsDone: 0, segmentsTotal: 0, bytes: 0, speed: 0, startedAt: now, createdAt: now };
@@ -280,7 +280,7 @@ async function launch(d: DownloadState): Promise<void> {
     starting.add(d.id);
     let res: Awaited<ReturnType<typeof sendToEngine>>;
     try {
-      res = await sendToEngine({ target: 'offscreen', type: 'start', id: d.id, kind: d.kind, url });
+      res = await sendToEngine({ target: 'offscreen', type: 'start', id: d.id, kind: d.kind, url, ...(d.audioUrl ? { audioUrl: d.audioUrl } : {}) });
     } finally {
       starting.delete(d.id);
     }
@@ -516,7 +516,7 @@ export default defineBackground(() => {
       const length = headerValue(details.responseHeaders, 'content-length');
       const size = length !== null && Number.isFinite(Number(length)) ? Number(length) : null;
       void buildItem(details.tabId, details.url, contentType, size).then((item) => {
-        if (item) return ingest(details.tabId, item);
+        if (item && !isTinyDirectMedia(item.kind, item.size)) return ingest(details.tabId, item);
       });
     },
     { urls: ['<all_urls>'] },
