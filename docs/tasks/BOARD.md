@@ -21,6 +21,7 @@ Plantilla de tarea: [TEMPLATE.md](TEMPLATE.md). Contexto del proyecto: [CLAUDE.m
 | T-021 | Unir el audio HLS separado con el video (muxer fMP4 propio, sin dependencias; parche de samplerate HE-AAC para PotPlayer, ver ADR-0006) y ocultar segmentos `init.mp4` (< 50 KB) del listado | lib / offscreen / popup | done (pendiente de prueba en Chrome real) |
 | T-012 | Lista de sitios restringidos (YouTube y dominios de Google Video): no se detecta ni se descarga, con aviso en el popup y rechazo en el background | background / popup | done (pendiente de prueba en Chrome real) |
 | T-014 | Quitar los permisos `tabs` y `activeTab` (ADR-0005 aceptada) | manifest | done (pendiente de prueba en Chrome real) |
+| T-011 | Iconos 16/32/48/128 en el manifest y recursos de la ficha (3 capturas 1280×800, tile 440×280, marquee 1400×560) generados con `store/build-assets.mjs` (Chrome headless, sin dependencias) | manifest / docs | done (diseño aprobado) |
 | T-010a | Carrera de carga en frío del service worker: la lectura de `storage.session` se memoiza en `downloads.ts` y (por pestaña) en `media-store.ts`; tests con `chrome.storage` simulado | background | done |
 | T-010b | Descargas colgadas y ciclo de vida: el offscreen responde `unknown`/`assembling`, motor perdido → error y cupo liberado, candado único para crear/cerrar el offscreen, timeout por petición (90 s), watchdog (180 s) con latidos de los motores | background / offscreen | done |
 | T-010c | Extensión de archivo segura: lista blanca de medios o `Content-Type` (nunca `.exe`/`.hta`/`.php`), `reportMedia` solo `http(s)`, saneado de caracteres de control, bidi y ancho cero | background / lib | done |
@@ -32,7 +33,6 @@ Orden recomendado. Detalle de la publicación: [chrome-web-store.md](../chrome-w
 
 | ID | Tarea | Capa | Estado | Depende de | Notas |
 |---|---|---|---|---|---|
-| T-011 | Iconos 16/32/48/128 en el manifest + assets de la ficha (3–5 capturas 1280×800, tile 440×280) | docs / ui | todo | — | Requiere diseño. Verificado: el manifest no tiene `icons`; sin ellos la tienda no deja publicar |
 | T-013 | Publicar la política de privacidad en una URL pública y añadir correo de contacto | docs | todo | — | Borrador en [privacy-policy.md](../privacy-policy.md); falta el correo y dónde alojarla (GitHub Pages) |
 | T-015 | Tests del **cableado** de `background.ts` (handlers `engine*`, `checkStalls`, `launch`, `retryDownload`, `clearFinished`, `reconcile`) y de `offscreen/main.ts` (`run`, retención); atomicidad de lectura-escritura en los handlers con caché fría. Ya hay tests de media-store, protocolo del offscreen, `engine-events`, `watchdog` y los motores | background | todo | T-010a | Huecos listados en los hallazgos |
 | T-016 | Internacionalización es/en con `chrome.i18n` (ficha y UI) | ui | todo | — | Opcional pero recomendable para audiencia pública |
@@ -85,7 +85,7 @@ Revisor: agente `reviewer` (Opus), solo lectura, 2026-12-17. `tsc`, 93 tests y b
 | 15 | Duda: ¿`clearTab` borra los borradores de nombre en navegación SPA (`pushState`)? Comprobar a mano | T-015 |
 
 ### Riesgos para la Chrome Web Store
-YouTube bloqueado (T-012, hecho) · sin iconos (T-011) · `tabs` y `activeTab` quitados (T-014, hecho) · `<all_urls>` exige revisión en profundidad
+YouTube bloqueado (T-012, hecho) · iconos y capturas generados (T-011, diseño aprobado) · `tabs` y `activeTab` quitados (T-014, hecho) · `<all_urls>` exige revisión en profundidad
 y justificar cada permiso · política de privacidad y formulario de datos (T-013) · no imitar "Video DownloadHelper" en nombre ni ficha · mencionar en la ficha que no se elude DRM.
 
 ### Huecos de tests más importantes

@@ -9,8 +9,8 @@ y el panel de desarrollador.
 | Requisito | Estado | Tarea |
 |---|---|---|
 | Revisión de código independiente | hecha; bloqueantes resueltos en T-010 (APPROVED en la ronda 2); quedan pruebas manuales | T-007, T-010 |
-| Iconos 16/32/48/128 en el manifest | **falta** | T-011 |
-| Capturas de pantalla y tile promocional | **falta** | T-011 |
+| Iconos 16/32/48/128 en el manifest | hechos (`public/icon`); diseño aprobado | T-011 |
+| Capturas de pantalla y tile promocional | generadas en `store/out` (3 capturas 1280×800, tile 440×280, marquee 1400×560); diseño aprobado | T-011 |
 | Política de privacidad en una URL pública | borrador; falta alojarla y el correo | T-013 |
 | Lista de sitios restringidos (YouTube…) | hecha (`src/lib/restricted-sites.ts`); falta probar en Chrome | T-012, [ADR-0005](adr/0005-permisos-y-politica-de-contenido.md) |
 | Justificaciones de permisos | `tabs`/`activeTab` quitados; textos abajo | T-014 |
@@ -40,7 +40,7 @@ y el panel de desarrollador.
 
 - **Nombre:** comprueba que "Video Grabber" no está ya en la tienda y que no choca con una marca. **No uses "Video DownloadHelper"** ni sus
   variantes en el nombre, la descripción ni las palabras clave (suplantación/marca). Si hace falta, cambia `name` en `wxt.config.ts`.
-- **Iconos** (T-011): PNG 16, 32, 48 y 128 px, declarados en el manifest (WXT toma `public/icon/*.png`). El de 128 px es también el icono de la ficha.
+- **Iconos** (T-011): PNG 16, 32, 48 y 128 px, declarados en el manifest (WXT toma `public/icon/*.png`). El de 128 px es también el icono de la ficha. Se generan desde `store/icon.svg` con `node store/build-assets.mjs` (ver [store/README.md](../store/README.md)).
 - **Versión:** súbela en `package.json` (WXT la usa para el manifest). Cada subida a la tienda necesita una versión **mayor** que la anterior.
 - **Verificación:** `npm run check && npm run build`; carga `.output/chrome-mv3` en un **perfil limpio** de Chrome y recorre la
   [checklist manual](testing.md). Sin errores en la consola del service worker.
