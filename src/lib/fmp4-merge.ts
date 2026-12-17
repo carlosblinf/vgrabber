@@ -241,6 +241,123 @@ function patchMvhdNextTrackId(mvhd: Box, next: number, label: string): Uint8Arra
   return copy;
 }
 
+const SAMPLING_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+
+/**
+ * Tasa del núcleo (AAC) de un AudioSpecificConfig con SBR (AOT 5) o PS (AOT 29) explícitos; `null` si no hay
+ * extensión explícita o el ASC no es parseable. Nunca lanza.
+ */
+export function coreRateFromAsc(asc: Uint8Array): number | null {
+  let bit = 0;
+  const total = asc.length * 8;
+  const read = (n: number): number | null => {
+    if (bit + n > total) return null;
+    let v = 0;
+    for (let i = 0; i < n; i++) {
+      v = v * 2 + (((asc[bit >> 3] ?? 0) >> (7 - (bit & 7))) & 1);
+      bit++;
+    }
+    return v;
+  };
+  let aot = read(5);
+  if (aot === null) return null;
+  if (aot === 31) {
+    const ext = read(6);
+    if (ext === null) return null;
+    aot = 32 + ext;
+  }
+  const sfi = read(4);
+  if (sfi === null) return null;
+  let rate: number | undefined;
+  if (sfi === 15) {
+    const explicit = read(24);
+    if (explicit === null) return null;
+    rate = explicit;
+  } else {
+    rate = SAMPLING_RATES[sfi];
+  }
+  if (read(4) === null) return null; // channelConfiguration
+  if (aot !== 5 && aot !== 29) return null;
+  if (read(4) === null) return null; // extensionSamplingFrequencyIndex (debe existir)
+  return rate !== undefined && rate > 0 ? rate : null;
+}
+
+/** Extrae el DecoderSpecificInfo (ASC) del payload de un `esds` (tras version/flags); null si no se encuentra. */
+function ascFromEsds(es: Uint8Array): Uint8Array | null {
+  const readLen = (at: number): { len: number; next: number } | null => {
+    let len = 0;
+    for (let i = 0; i < 4; i++) {
+      const b = es[at + i];
+      if (b === undefined) return null;
+      len = len * 128 + (b & 0x7f);
+      if (!(b & 0x80)) return { len, next: at + i + 1 };
+    }
+    return null;
+  };
+  let pos = 0;
+  // ES_Descr (0x03)
+  if (es[pos] !== 0x03) return null;
+  const esLen = readLen(pos + 1);
+  if (!esLen) return null;
+  pos = esLen.next;
+  const flags = es[pos + 2];
+  if (flags === undefined) return null;
+  pos += 3;
+  if (flags & 0x80) pos += 2;
+  if (flags & 0x40) pos += 1 + (es[pos] ?? 0);
+  if (flags & 0x20) pos += 2;
+  // DecoderConfigDescr (0x04)
+  if (es[pos] !== 0x04) return null;
+  const dcLen = readLen(pos + 1);
+  if (!dcLen) return null;
+  pos = dcLen.next + 13;
+  // DecSpecificInfo (0x05)
+  if (es[pos] !== 0x05) return null;
+  const dsLen = readLen(pos + 1);
+  if (!dsLen || dsLen.next + dsLen.len > es.length) return null;
+  return es.subarray(dsLen.next, dsLen.next + dsLen.len);
+}
+
+/**
+ * HE-AAC con SBR explícito: algunos reproductores (PotPlayer) toman el samplerate de `mp4a` como tasa del núcleo
+ * y le aplican SBR otra vez (reproducción a doble velocidad o más). Se reescribe ese campo en la COPIA de la trak
+ * con la tasa del núcleo del ASC. Cualquier caja rara o truncada: no se parchea (no lanza).
+ */
+function patchSbrSampleRate(trak: Uint8Array, headerSize: number): void {
+  try {
+    const path = ['mdia', 'minf', 'stbl'];
+    let box: { start: number; headerSize: number; data: Uint8Array } = { start: 0, headerSize, data: trak };
+    for (const type of path) {
+      const next = find(parseBoxes(trak, 'audio', box.start + box.headerSize, box.start + box.data.length), type);
+      if (!next) return;
+      box = next;
+    }
+    const stbl = box;
+    const stsd = find(parseBoxes(trak, 'audio', stbl.start + stbl.headerSize, stbl.start + stbl.data.length), 'stsd');
+    if (!stsd) return;
+    const entriesStart = stsd.start + stsd.headerSize + 8; // version/flags + entry_count
+    const entriesEnd = stsd.start + stsd.data.length;
+    if (entriesStart > entriesEnd) return;
+    for (const mp4a of parseBoxes(trak, 'audio', entriesStart, entriesEnd)) {
+      if (mp4a.type !== 'mp4a') continue;
+      const rateAt = mp4a.start + mp4a.headerSize + 24;
+      const innerStart = mp4a.start + mp4a.headerSize + 28;
+      const mp4aEnd = mp4a.start + mp4a.data.length;
+      if (innerStart > mp4aEnd) continue;
+      const esds = find(parseBoxes(trak, 'audio', innerStart, mp4aEnd), 'esds');
+      if (!esds || esds.data.length - esds.headerSize < 4) continue;
+      const asc = ascFromEsds(esds.data.subarray(esds.headerSize + 4));
+      const core = asc ? coreRateFromAsc(asc) : null;
+      if (core === null || core > 0xffff) continue;
+      const dv = view(trak);
+      dv.setUint16(rateAt, core);
+      dv.setUint16(rateAt + 2, 0);
+    }
+  } catch (e) {
+    if (!(e instanceof Fmp4MergeError)) throw e;
+  }
+}
+
 function buildMoov(v: Source, a: Source): { moov: Uint8Array; audioIds: Map<number, number> } {
   const used = new Set(v.traks.map((t) => t.id));
   let maxId = Math.max(...used);
@@ -256,6 +373,7 @@ function buildMoov(v: Source, a: Source): { moov: Uint8Array; audioIds: Map<numb
     const tkhd = find(kids, 'tkhd');
     if (!tkhd) throw new Fmp4MergeError('audio: trak sin tkhd.');
     view(copy).setUint32(tkhd.start + tkhdIdOffset(tkhd, 'audio'), newId);
+    patchSbrSampleRate(copy, t.box.headerSize);
     audioTraks.push(copy);
   }
 

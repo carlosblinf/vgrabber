@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Fmp4MergeError, mergeFmp4 } from './fmp4-merge';
+import { Fmp4MergeError, coreRateFromAsc, mergeFmp4 } from './fmp4-merge';
 
 // --- helpers de cajas sintéticas ------------------------------------------------------------
 
@@ -241,5 +241,78 @@ describe('mergeFmp4', () => {
     const [moof] = fragment(1, 1, 0, [1]);
     const audio = [...init(2, 1000), ...fragment(1, 2, 0, [1])];
     expect(() => mergeFmp4([...init(1, 1000), moof as Uint8Array, box('free')], audio)).toThrow(Fmp4MergeError);
+  });
+});
+
+// --- HE-AAC / SBR explícito: samplerate de mp4a ------------------------------------------------
+
+function esds(asc: number[]): Uint8Array {
+  const dsi = [0x05, asc.length, ...asc];
+  const dc = [0x04, 13 + dsi.length, 0x40, 0x15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...dsi];
+  const es = [0x03, 3 + dc.length, 0, 1, 0, ...dc];
+  return box('esds', u32s(0), new Uint8Array(es));
+}
+
+function mp4aEntry(sampleRate: number, ...inner: Uint8Array[]): Uint8Array {
+  const head = new Uint8Array(28);
+  const dv = new DataView(head.buffer);
+  dv.setUint16(6, 1); // data_reference_index
+  dv.setUint16(16, 2); // channelcount
+  dv.setUint16(18, 16); // samplesize
+  dv.setUint32(24, sampleRate * 65536);
+  return box('mp4a', head, ...inner);
+}
+
+function audioInit(id: number, entry: Uint8Array): Uint8Array[] {
+  const stsd = box('stsd', u32s(0, 1), entry);
+  const mdia = box('mdia', mdhd(44100), box('minf', box('stbl', stsd)));
+  return [ftyp(), box('moov', mvhd(id + 1), box('trak', tkhd(id), mdia), box('mvex', trex(id)))];
+}
+
+/** samplerate (parte entera) de la mp4a de la trak de audio del resultado. */
+function mergedRate(audio: Uint8Array[]): number {
+  const video = [...init(1, 90000), ...fragment(1, 1, 0, [1])];
+  const r = result(mergeFmp4(video, [...audio, ...fragment(1, 2, 0, [2])]));
+  const trak2 = r.moovKids.filter((b) => b.type === 'trak')[1] as Parsed;
+  const mdia = kids(trak2).find((x) => x.type === 'mdia') as Parsed;
+  const stbl = kids(kids(mdia).find((x) => x.type === 'minf') as Parsed).find((x) => x.type === 'stbl') as Parsed;
+  const stsd = kids(stbl).find((x) => x.type === 'stsd') as Parsed;
+  const mp4a = parse(stsd.data.subarray(16))[0] as Parsed;
+  return u32(mp4a.data, 8 + 24) / 65536;
+}
+
+describe('mergeFmp4: samplerate de mp4a con SBR explícito', () => {
+  it('HE-AAC (ASC 2b 92 08 00): pone la tasa del núcleo (22050) y no muta el init original', () => {
+    const a = audioInit(2, mp4aEntry(44100, esds([0x2b, 0x92, 0x08, 0x00])));
+    const snapshot = a.map((c) => c.slice());
+    expect(mergedRate(a)).toBe(22050);
+    expect(a.map((c) => Array.from(c))).toEqual(snapshot.map((c) => Array.from(c)));
+  });
+
+  it('AAC-LC normal (12 10): no toca el samplerate', () => {
+    expect(mergedRate(audioInit(2, mp4aEntry(44100, esds([0x12, 0x10]))))).toBe(44100);
+  });
+
+  it('esds truncado o ausente: no lanza y no cambia nada', () => {
+    expect(mergedRate(audioInit(2, mp4aEntry(44100, esds([0x2b, 0x92]))))).toBe(44100);
+    expect(mergedRate(audioInit(2, mp4aEntry(44100)))).toBe(44100);
+    const truncated = esds([0x2b, 0x92, 0x08, 0x00]);
+    expect(mergedRate(audioInit(2, mp4aEntry(44100, truncated.subarray(0, 14))))).toBe(44100);
+  });
+
+  it('índice 0xF con SBR: usa la tasa explícita', () => {
+    // AOT 5 (00101), sfi 1111, rate 24000 = 0x005DC0 (24 bits), ch 2 (0010), extSfi 0100, AOT 2 (00010)
+    const bits = '00101' + '1111' + '000000000101110111000000' + '0010' + '0100' + '00010';
+    const padded = bits.padEnd(Math.ceil(bits.length / 8) * 8, '0');
+    const asc = padded.match(/.{8}/g)!.map((b) => parseInt(b, 2));
+    expect(coreRateFromAsc(new Uint8Array(asc))).toBe(24000);
+    expect(mergedRate(audioInit(2, mp4aEntry(44100, esds(asc))))).toBe(24000);
+  });
+
+  it('coreRateFromAsc: casos básicos', () => {
+    expect(coreRateFromAsc(new Uint8Array([0x2b, 0x92, 0x08, 0x00]))).toBe(22050);
+    expect(coreRateFromAsc(new Uint8Array([0x12, 0x10]))).toBeNull();
+    expect(coreRateFromAsc(new Uint8Array([]))).toBeNull();
+    expect(coreRateFromAsc(new Uint8Array([0x2b]))).toBeNull();
   });
 });

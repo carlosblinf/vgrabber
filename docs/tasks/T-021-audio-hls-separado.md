@@ -63,3 +63,9 @@ que no sirven para nada y ensucian el popup.
 
 ## Revisión
 Verificado por el arquitecto: `npm run check` (208 tests) y `npm run build` en verde, manifest sin permisos nuevos, sin dependencias nuevas. Sin revisión independiente (no toca permisos ni seguridad). Falta probar con un HLS real con audio separado.
+
+### Corrección posterior (2026-12-17): HE-AAC en PotPlayer
+Con audio HE-AAC de SBR explícito (ASC `2b 92 08 00`: núcleo 22050 Hz, salida 44100 Hz) y `mp4a` declarando 44100, PotPlayer
+aplicaba SBR sobre 44100 y decodificaba a 88,2 kHz: todo se reproducía a 13–20× (Chrome no lo sufría). `fmp4-merge.ts` ahora
+reescribe el `samplerate` de `mp4a` con la tasa del núcleo cuando el ASC trae SBR/PS explícito (`coreRateFromAsc`); sin SBR no toca nada.
+Probado a mano con el archivo real en PotPlayer (1×) y en Chrome (1×, 25 fps). Verificación: 221 tests.
