@@ -97,6 +97,7 @@ Qué hace hoy la extensión (versión 0.1.0) y cuáles son sus límites. Para el
 
 - **Audio separado**: si el master usa `#EXT-X-MEDIA TYPE=AUDIO` con URI, se descarga también esa pista (DEFAULT, luego AUTOSELECT, luego la primera)
   y se une al video en un solo MP4 sin recodificar (`fmp4-merge.ts`). Limitaciones: sin selector de idioma; si la unión falla se guarda solo el video con aviso.
+- **Sitios restringidos**: no se detectan ni se descargan medios en YouTube (`youtube.com`, `youtube-nocookie.com`, `youtu.be`, `googlevideo.com`, `ytimg.com`) porque sus términos lo prohíben ([ADR-0005](adr/0005-permisos-y-politica-de-contenido.md)). La lista vive en `src/lib/restricted-sites.ts`; el popup muestra un aviso en esos sitios.
 - **Live** (sin `#EXT-X-ENDLIST`): no soportado.
 - **DRM** (SAMPLE-AES, Widevine, FairPlay, etc.): no soportado, se muestra "contenido protegido".
 - **DASH** (`.mpd`): se detecta pero no se descarga ("No soportado aún").

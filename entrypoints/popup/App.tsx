@@ -3,6 +3,7 @@ import { formatDuration, formatSize, formatSpeed } from '@/src/lib/format';
 import { defaultDirectBase, defaultHlsBase, directExtension, suggestFilename } from '@/src/lib/filename';
 import { loadDrafts, pruneDrafts, saveDrafts, type NameDrafts } from '@/src/lib/name-drafts';
 import { DASH_UNSUPPORTED_ERROR } from '@/src/lib/hls';
+import { isRestrictedUrl } from '@/src/lib/restricted-sites';
 import { isStrongSource } from '@/src/lib/player-title';
 import { isCancellable, isFinished, queuePositions } from '@/src/lib/queue';
 import type {
@@ -251,6 +252,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<NameDrafts>({});
   const [pageTitle, setPageTitle] = useState<PageTitleInfo | null>(null);
+  const [restricted, setRestricted] = useState(false);
   const tabIdRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -263,6 +265,7 @@ export function App() {
       // Borradores de nombre: se recuperan los de entradas que siguen detectadas y se descartan el resto.
       try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        if (tab?.url && isRestrictedUrl(tab.url)) setRestricted(true);
         if (tab?.id !== undefined) {
           tabIdRef.current = tab.id;
           const stored = await loadDrafts(tab.id);
@@ -384,6 +387,10 @@ export function App() {
       {error && <p className="error" role="alert">{error}</p>}
       {loading ? (
         <p className="muted">Cargando...</p>
+      ) : restricted ? (
+        <p className="muted restricted-notice" role="status">
+          Video Grabber no detecta descargas en este sitio porque sus términos de uso las prohíben.
+        </p>
       ) : items.length === 0 ? (
         <p className="muted">No se detectaron videos en esta pestaña</p>
       ) : (
@@ -419,7 +426,7 @@ export function App() {
           </ul>
         </section>
       )}
-      {blobDetected && <p className="muted">Se detectó video blob/MSE: necesita análisis de red.</p>}
+      {blobDetected && !restricted && <p className="muted">Se detectó video blob/MSE: necesita análisis de red.</p>}
     </main>
   );
 }

@@ -31,6 +31,7 @@ import { SpeedMeter } from '@/src/lib/engine-utils';
 import { holdsSlot, isCancellable, isFinished, selectToStart } from '@/src/lib/queue';
 import { addHlsItem, addMedia, clearTab, getTabState, setBlobDetected, setPageTitle } from '@/src/lib/media-store';
 import { isTitleSource } from '@/src/lib/player-title';
+import { RESTRICTED_SITE_ERROR, shouldIgnoreMedia } from '@/src/lib/restricted-sites';
 import type {
   BroadcastMessage,
   ContentMessage,
@@ -54,6 +55,7 @@ async function buildItem(tabId: number, url: string, contentType: string | null,
   const kind = classifyMedia(url, contentType);
   if (!kind) return null;
   const tab = await chrome.tabs.get(tabId).catch(() => undefined);
+  if (shouldIgnoreMedia(url, tab?.url)) return null;
   const item: MediaItem = {
     url,
     kind,
@@ -158,6 +160,7 @@ async function registerHls(tabId: number, item: MediaItem): Promise<void> {
 
 /** Punto de entrada común para medios detectados. */
 async function ingest(tabId: number, item: MediaItem): Promise<void> {
+  if (shouldIgnoreMedia(item.url, item.pageUrl)) return;
   if (item.kind === 'hls') await registerHls(tabId, item);
   else await addMedia(tabId, item);
 }
@@ -172,9 +175,11 @@ async function startHls(mediaId: string, variantUrl: string, baseName: string): 
   const state = tab?.id !== undefined ? await getTabState(tab.id) : { items: [], blobDetected: false };
   const item = state.items.find((i) => i.url === mediaId);
   if (!item?.hls) return { ok: false, error: 'No se encontró el video.' };
+  if (shouldIgnoreMedia(item.url, tab?.url) || shouldIgnoreMedia(variantUrl, item.pageUrl)) return { ok: false, error: RESTRICTED_SITE_ERROR };
   if (item.hls.error) return { ok: false, error: item.hls.error };
   const variant = item.hls.variants.find((v) => v.url === variantUrl);
   if (!variant) return { ok: false, error: 'Calidad no válida.' };
+  if (variant.audioUrl && shouldIgnoreMedia(variant.audioUrl, undefined)) return { ok: false, error: RESTRICTED_SITE_ERROR };
   if (await isDuplicate(variantUrl)) return { ok: false, error: 'Esa descarga ya está en curso.' };
   const id = crypto.randomUUID();
   // El usuario elige solo el nombre; la extensión (.mp4, o .ts si falla el transmux) la decide el motor.
@@ -186,12 +191,16 @@ async function startHls(mediaId: string, variantUrl: string, baseName: string): 
 
 async function startDirect(mediaId: string, url: string, baseName: string): Promise<StartDownloadResponse> {
   if (!/^https?:/i.test(url)) return { ok: false, error: 'URL no válida.' };
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const state = tab?.id !== undefined ? await getTabState(tab.id) : { items: [], blobDetected: false };
+  const stored = state.items.find((i) => i.url === url);
+  if (shouldIgnoreMedia(url, tab?.url) || (stored !== undefined && shouldIgnoreMedia(url, stored.pageUrl))) {
+    return { ok: false, error: RESTRICTED_SITE_ERROR };
+  }
   if (await isDuplicate(url)) return { ok: false, error: 'Esa descarga ya está en curso.' };
   const id = crypto.randomUUID();
   // Mismo cálculo que el popup: la extensión sale de la lista blanca o del Content-Type del medio ya guardado.
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  const state = tab?.id !== undefined ? await getTabState(tab.id) : { items: [], blobDetected: false };
-  const contentType = state.items.find((i) => i.url === url)?.contentType ?? null;
+  const contentType = stored?.contentType ?? null;
   const filename = composeFilename(baseName, directExtension(url, contentType));
   await createDownload(newDownload({ id, kind: 'direct', mediaId, sourceUrl: url, title: filename, quality: '', separateAudio: false, requestedFilename: filename, tabId: tab?.id }));
   schedulePump();
@@ -560,6 +569,7 @@ export default defineBackground(() => {
           for (const reported of message.items) {
             // Solo http(s): data:, file:, javascript:, chrome-extension:, ftp:, blob:... no son medios descargables.
             if (!isHttpUrl(reported.url)) continue;
+            if (shouldIgnoreMedia(reported.url, sender.tab?.url)) continue;
             const item = await buildItem(tabId, reported.url, null, null);
             // Un <video src> http(s) sin extensión reconocible es legítimo; su extensión de guardado se decide al descargar.
             const final: MediaItem =

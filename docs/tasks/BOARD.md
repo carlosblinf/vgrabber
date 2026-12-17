@@ -19,6 +19,8 @@ Plantilla de tarea: [TEMPLATE.md](TEMPLATE.md). Contexto del proyecto: [CLAUDE.m
 | T-006 | Arnés de agentes (variante liviana), `CLAUDE.md`, docs, ADRs, board, guía de colaboración, CI, guía de publicación; repo sin datos privados | docs / repo | done |
 | T-007 | Revisión independiente completa del código (agente `reviewer`, Opus, solo lectura). Veredicto **CHANGES_REQUESTED**: 3 bloqueantes y 15 no bloqueantes. Ver [hallazgos](#hallazgos-de-la-revisión-inicial-t-007) | todas | done |
 | T-021 | Unir el audio HLS separado con el video (muxer fMP4 propio, sin dependencias) y ocultar segmentos `init.mp4` (< 50 KB) del listado | lib / offscreen / popup | done (pendiente de prueba en Chrome real) |
+| T-012 | Lista de sitios restringidos (YouTube y dominios de Google Video): no se detecta ni se descarga, con aviso en el popup y rechazo en el background | background / popup | done (pendiente de prueba en Chrome real) |
+| T-014 | Quitar los permisos `tabs` y `activeTab` (ADR-0005 aceptada) | manifest | done (pendiente de prueba en Chrome real) |
 | T-010a | Carrera de carga en frío del service worker: la lectura de `storage.session` se memoiza en `downloads.ts` y (por pestaña) en `media-store.ts`; tests con `chrome.storage` simulado | background | done |
 | T-010b | Descargas colgadas y ciclo de vida: el offscreen responde `unknown`/`assembling`, motor perdido → error y cupo liberado, candado único para crear/cerrar el offscreen, timeout por petición (90 s), watchdog (180 s) con latidos de los motores | background / offscreen | done |
 | T-010c | Extensión de archivo segura: lista blanca de medios o `Content-Type` (nunca `.exe`/`.hta`/`.php`), `reportMedia` solo `http(s)`, saneado de caracteres de control, bidi y ancho cero | background / lib | done |
@@ -31,9 +33,7 @@ Orden recomendado. Detalle de la publicación: [chrome-web-store.md](../chrome-w
 | ID | Tarea | Capa | Estado | Depende de | Notas |
 |---|---|---|---|---|---|
 | T-011 | Iconos 16/32/48/128 en el manifest + assets de la ficha (3–5 capturas 1280×800, tile 440×280) | docs / ui | todo | — | Requiere diseño. Verificado: el manifest no tiene `icons`; sin ellos la tienda no deja publicar |
-| T-012 | Lista editable de sitios restringidos: no detectar ni ofrecer descargas y mostrar aviso. Mínimo: `youtube.com`, `youtube-nocookie.com`, `*.googlevideo.com` | background / popup | todo | decisión de la persona sobre [ADR-0005](../adr/0005-permisos-y-politica-de-contenido.md) | Pide ADR aceptado. El revisor lo marca como riesgo de rechazo en la tienda |
 | T-013 | Publicar la política de privacidad en una URL pública y añadir correo de contacto | docs | todo | — | Borrador en [privacy-policy.md](../privacy-policy.md); falta el correo y dónde alojarla (GitHub Pages) |
-| T-014 | Quitar `tabs` y `activeTab` (el revisor indica que con `<all_urls>` sobran) tras comprobar que nada se rompe; evaluar `optional_host_permissions`; redactar justificaciones finales | manifest | todo | T-007 | Cambio de permisos → ADR. Menos permisos = revisión más ligera |
 | T-015 | Tests del **cableado** de `background.ts` (handlers `engine*`, `checkStalls`, `launch`, `retryDownload`, `clearFinished`, `reconcile`) y de `offscreen/main.ts` (`run`, retención); atomicidad de lectura-escritura en los handlers con caché fría. Ya hay tests de media-store, protocolo del offscreen, `engine-events`, `watchdog` y los motores | background | todo | T-010a | Huecos listados en los hallazgos |
 | T-016 | Internacionalización es/en con `chrome.i18n` (ficha y UI) | ui | todo | — | Opcional pero recomendable para audiencia pública |
 | T-017 | Release 0.1.0: versión, CHANGELOG, `npm run zip`, probar el zip en un perfil limpio de Chrome, tag | repo | todo | T-010a…c, T-011…T-014 | Checklist en la guía de la tienda |
@@ -41,6 +41,7 @@ Orden recomendado. Detalle de la publicación: [chrome-web-store.md](../chrome-w
 | T-019 | Rendimiento: filtrar `webRequest` por `types`; `addMedia` solo guarda si cambió algo; contador de generación por pestaña (evita resucitar estado tras `clearTab`); content script y título del player solo activos si hay `<video>` | background / content | todo | T-010a | Hallazgos 3, 4, 5, 11, 12 |
 | T-028 | Limpiar `engineLive` huérfano: si el offscreen muere reteniendo trozos de un error reintentable, `engineReleased` nunca llega y `closeOffscreenIfIdle` deja de cerrar el offscreen en toda la sesión; `reconcile` debe tratar también `error` + `engineLive`. De paso: tras un sondeo pasajero fallido, `sourceUrl` guarda la URL nueva y nunca vuelve a la antigua | background | todo | — | No bloqueante 3 de la revisión de T-010 |
 | T-029 | HLS reintentable: conservar los segmentos descargados ante un error reintentable y botón Reintentar (mismo mecanismo que los directos por rangos) | offscreen / popup | todo | T-010d | Hoy un error en HLS obliga a empezar de nuevo |
+| T-030 | Revisión de T-012/T-014 (no bloqueantes): al navegar a `chrome://newtab` o `file://` sin acceso, `changeInfo.url` no llega y no se limpia el estado de la pestaña (limpiar también con `status === 'loading'` sin URL, comprobando SPA/recargas); `registerHls` pide la primera variante aunque sea restringida (solo lectura); no se comprueban los segmentos de un media playlist que apunten a un dominio restringido distinto (documentar como límite) | background | todo |
 
 ## Backlog — después de publicar
 
@@ -84,7 +85,7 @@ Revisor: agente `reviewer` (Opus), solo lectura, 2026-12-17. `tsc`, 93 tests y b
 | 15 | Duda: ¿`clearTab` borra los borradores de nombre en navegación SPA (`pushState`)? Comprobar a mano | T-015 |
 
 ### Riesgos para la Chrome Web Store
-YouTube sin bloquear (T-012) · sin iconos (T-011, ✔ verificado) · `tabs` y `activeTab` sobran (T-014) · `<all_urls>` exige revisión en profundidad
+YouTube bloqueado (T-012, hecho) · sin iconos (T-011) · `tabs` y `activeTab` quitados (T-014, hecho) · `<all_urls>` exige revisión en profundidad
 y justificar cada permiso · política de privacidad y formulario de datos (T-013) · no imitar "Video DownloadHelper" en nombre ni ficha · mencionar en la ficha que no se elude DRM.
 
 ### Huecos de tests más importantes

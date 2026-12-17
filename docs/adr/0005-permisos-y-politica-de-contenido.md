@@ -1,6 +1,6 @@
 # ADR-0005 — Permisos mínimos y política de contenido para la Chrome Web Store
 
-- **Estado:** propuesta (pendiente de decisión de la persona; ver T-012)
+- **Estado:** aceptada (2026-12-17; la persona dio el visto bueno para implementar T-012 y T-014)
 - **Fecha:** 2026-12-17
 
 ## Contexto
@@ -10,7 +10,7 @@ dispara una revisión manual más profunda en la Chrome Web Store. Además, la t
 facilitan descargar contenido de sitios cuyos términos lo prohíben (el caso típico es YouTube) y con la elusión de DRM.
 
 ## Decisión (propuesta)
-1. **No se añaden permisos** sin ADR. Se revisa si `tabs` y `activeTab` pueden reducirse (T-014).
+1. **No se añaden permisos** sin ADR. Se quitan `tabs` y `activeTab` (T-014): con `<all_urls>` sobran. Permisos resultantes: `webRequest`, `downloads`, `storage`, `offscreen` + `<all_urls>`.
 2. **Sin DRM:** se detecta y se informa, nunca se elude (ya implementado).
 3. **Sitios restringidos:** la extensión **no detecta ni ofrece descargas** en una lista corta de dominios cuyos términos
    prohíben la descarga (empezando por YouTube), mostrando un aviso. La lista vive en un solo archivo, editable.

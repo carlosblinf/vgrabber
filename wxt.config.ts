@@ -5,7 +5,7 @@ export default defineConfig({
   manifest: {
     name: 'Video Grabber',
     description: 'Detecta y descarga videos y audios de la página actual.',
-    permissions: ['webRequest', 'downloads', 'storage', 'tabs', 'activeTab', 'offscreen'],
+    permissions: ['webRequest', 'downloads', 'storage', 'offscreen'],
     host_permissions: ['<all_urls>'],
   },
 });

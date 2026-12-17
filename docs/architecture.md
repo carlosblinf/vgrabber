@@ -147,10 +147,10 @@ Conexiones simultáneas máximas: 3 descargas × 5 = **15** en HLS, 3 × 3 = **9
 | `webRequest` | Observar (no bloquear) las respuestas de red para detectar medios |
 | `downloads` | Guardar el archivo final y las descargas de una sola conexión |
 | `storage` | `storage.session` para el estado (el service worker se apaga) |
-| `tabs` | Leer título/URL de la pestaña y limpiar el estado al navegar o cerrar |
-| `activeTab` | Acceso a la pestaña activa al abrir el popup |
 | `offscreen` | Documento oculto donde corren los motores (el service worker no puede mantener descargas largas ni crear Blobs de gran tamaño) |
 | `host_permissions: <all_urls>` | Hay que poder observar y pedir medios en cualquier sitio. Es el permiso que más revisión provoca: ver [chrome-web-store.md](chrome-web-store.md) |
+
+`tabs` y `activeTab` se quitaron (T-014): con `<all_urls>` ya se leen `tab.url` y `tab.title`, y `chrome.tabs.get/query/sendMessage/onUpdated/onRemoved` no los necesitan.
 
 Cualquier permiso nuevo requiere ADR. Ver [ADR 0005](adr/0005-permisos-y-politica-de-contenido.md).
 

@@ -12,8 +12,8 @@ y el panel de desarrollador.
 | Iconos 16/32/48/128 en el manifest | **falta** | T-011 |
 | Capturas de pantalla y tile promocional | **falta** | T-011 |
 | Política de privacidad en una URL pública | borrador; falta alojarla y el correo | T-013 |
-| Lista de sitios restringidos (YouTube…) | **falta** (decisión pendiente) | T-012, [ADR-0005](adr/0005-permisos-y-politica-de-contenido.md) |
-| Justificaciones de permisos | borrador abajo | T-014 |
+| Lista de sitios restringidos (YouTube…) | hecha (`src/lib/restricted-sites.ts`); falta probar en Chrome | T-012, [ADR-0005](adr/0005-permisos-y-politica-de-contenido.md) |
+| Justificaciones de permisos | `tabs`/`activeTab` quitados; textos abajo | T-014 |
 | Tests de la orquestación | falta | T-015 |
 | Release (versión, changelog, zip probado en perfil limpio) | falta | T-017 |
 
@@ -75,7 +75,7 @@ Sube **ese zip** (no la carpeta). Desempaquétalo una vez y pruébalo cargado a 
    - Acceso a todos los sitios (`<all_urls>`): "Los videos pueden estar en cualquier dominio; hay que poder observar y pedir esos medios en el sitio que la persona está viendo. No se leen datos personales ni se transmiten."
    - `downloads`: "Guardar en el equipo el archivo que la persona decide descargar."
    - `storage`: "Guardar temporalmente (solo durante la sesión) la lista de medios y el estado de las descargas, porque el service worker de MV3 se apaga."
-   - `tabs` / `activeTab`: "Leer título y URL de la pestaña para nombrar el archivo y limpiar el estado al navegar o cerrar." ⚠️ T-014 evalúa si pueden quitarse.
+   - (`tabs` y `activeTab` ya no se piden.)
    - `offscreen`: "Ejecutar en un documento oculto la descarga y el ensamblado de los segmentos, que no pueden hacerse en el service worker."
 3. **Uso de datos:** declara lo que realmente ocurre. Hoy: **no se recopila ni se transmite** ningún dato del usuario. Marca las tres
    certificaciones solo si siguen siendo ciertas. Revisa el formulario con cuidado porque la extensión *lee* contenido de las páginas
