@@ -165,6 +165,8 @@ Cualquier permiso nuevo requiere ADR. Ver [ADR 0005](adr/0005-permisos-y-politic
 | `direct-download.ts` | Sondeo de rangos y descarga por trozos con N hilos | sí (fetch inyectable) |
 | `engine-utils.ts` | `PauseGate`, `SpeedMeter`, errores de cancelación (compartido) | sí |
 | `transmux.ts` | TS → MP4 con `mux.js` | casi |
+| `fmp4-merge.ts` | Une video y audio fMP4 en un solo MP4 sin recodificar (ADR-0006); parche de samplerate HE-AAC | sí |
+| `restricted-sites.ts` | Lista de sitios cuyos términos prohíben la descarga y `shouldIgnoreMedia` (ADR-0005) | sí |
 | `queue.ts` | Cola FIFO con máximo de activas | sí |
 | `offscreen-protocol.ts` | Manejo puro de los mensajes del offscreen (`unknown`, `assembling`) | sí |
 | `watchdog.ts` | `findStalled`: qué descargas llevan demasiado sin señal de vida | sí |
@@ -177,6 +179,6 @@ Cualquier permiso nuevo requiere ADR. Ver [ADR 0005](adr/0005-permisos-y-politic
 
 ## 7. Qué no cubre la arquitectura actual (ver el board)
 
-Audio HLS separado, DASH, live, DRM, escritura en streaming a disco (hoy todo va a un Blob en memoria),
+DASH, live, DRM, escritura en streaming a disco (hoy todo va a un Blob en memoria),
 cabeceras `Referer`/`Origin`, reanudar tras reiniciar el navegador, pruebas e2e. Cada uno tiene su tarea en
 [BOARD.md](tasks/BOARD.md).

@@ -134,5 +134,5 @@ Detalle en [`docs/harness.md`](docs/harness.md). Los roles viven en `.claude/age
 2. `npm run check && npm run build` en verde (repetido por quien cierra, no solo por quien implementa).
 3. Sin permisos ni dependencias nuevas (o con ADR).
 4. Docs al día si cambió un contrato, un límite o el comportamiento visible: `docs/features.md`, `docs/architecture.md`, ADR.
-5. Si toca el navegador real: checklist de `docs/testing.md` ejecutada o indicada como pendiente.
+5. Si toca el navegador real: checklist de `docs/testing.md` ejecutada o indicada como pendiente. Si cambia el contenedor MP4 o el audio, probar el archivo **también en PotPlayer/VLC**, no solo en Chrome (ADR-0006).
 6. Fila actualizada en `docs/tasks/BOARD.md`.

@@ -26,3 +26,15 @@ facilitan descargar contenido de sitios cuyos términos lo prohíben (el caso t�
 - Positivas: mayor probabilidad de aprobación; mensaje claro sobre uso responsable.
 - Negativas / riesgos: menos funcionalidad en sitios bloqueados; hay que mantener la lista.
 - Revertir: quitar el filtro (pierde elegibilidad para la tienda).
+
+## Implementación (T-012 y T-014, 2026-12-17)
+- **Lista:** `RESTRICTED_DOMAINS` en `src/lib/restricted-sites.ts` (único sitio editable): `youtube.com`, `youtube-nocookie.com`, `youtu.be`, `googlevideo.com`, `ytimg.com`.
+  Cada entrada cubre el dominio **y sus subdominios**; no cubre dominios que solo terminan igual (`notyoutube.com`) ni `youtube.com.evil.example`.
+- **Dónde se aplica (defensa en profundidad):** el medio se descarta si su URL **o** la de la pestaña es restringida (`webRequest`, `reportMedia`, análisis HLS);
+  además `startHls`/`startDirect` rechazan la descarga (medio, pestaña, URL guardada y **audio** de la variante) con «Este sitio no está permitido (términos de uso del sitio)»,
+  aunque el popup no lo oculte. El popup solo muestra el aviso; no decide nada.
+- **Permisos:** se quitan `tabs` y `activeTab`. Con `<all_urls>` ya se leen `tab.url`/`tab.title` y `tabs.get/query/sendMessage/onUpdated/onRemoved` no los requieren.
+  Permisos finales: `webRequest`, `downloads`, `storage`, `offscreen` + `<all_urls>`. `optional_host_permissions` se **descartó por ahora** (cambia demasiado la experiencia).
+- **Límites conocidos** (T-030 en el board): los segmentos de un media playlist que apunten a otro dominio restringido no se comprueban en el offscreen; al navegar a
+  `chrome://newtab` o `file://` sin acceso no llega `changeInfo.url` y el estado de la pestaña no se limpia.
+- **Aceptación:** la persona dio el visto bueno para implementar la propuesta tal cual; revisión independiente (Opus): APPROVED sin bloqueantes.

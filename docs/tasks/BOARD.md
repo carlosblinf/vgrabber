@@ -18,7 +18,7 @@ Plantilla de tarea: [TEMPLATE.md](TEMPLATE.md). Contexto del proyecto: [CLAUDE.m
 | T-005 | Título del episodio leído del player (heurística + selector por host) y campo de nombre plegable con icono de lápiz | content / popup | done |
 | T-006 | Arnés de agentes (variante liviana), `CLAUDE.md`, docs, ADRs, board, guía de colaboración, CI, guía de publicación; repo sin datos privados | docs / repo | done |
 | T-007 | Revisión independiente completa del código (agente `reviewer`, Opus, solo lectura). Veredicto **CHANGES_REQUESTED**: 3 bloqueantes y 15 no bloqueantes. Ver [hallazgos](#hallazgos-de-la-revisión-inicial-t-007) | todas | done |
-| T-021 | Unir el audio HLS separado con el video (muxer fMP4 propio, sin dependencias) y ocultar segmentos `init.mp4` (< 50 KB) del listado | lib / offscreen / popup | done (pendiente de prueba en Chrome real) |
+| T-021 | Unir el audio HLS separado con el video (muxer fMP4 propio, sin dependencias; parche de samplerate HE-AAC para PotPlayer, ver ADR-0006) y ocultar segmentos `init.mp4` (< 50 KB) del listado | lib / offscreen / popup | done (pendiente de prueba en Chrome real) |
 | T-012 | Lista de sitios restringidos (YouTube y dominios de Google Video): no se detecta ni se descarga, con aviso en el popup y rechazo en el background | background / popup | done (pendiente de prueba en Chrome real) |
 | T-014 | Quitar los permisos `tabs` y `activeTab` (ADR-0005 aceptada) | manifest | done (pendiente de prueba en Chrome real) |
 | T-010a | Carrera de carga en frío del service worker: la lectura de `storage.session` se memoiza en `downloads.ts` y (por pestaña) en `media-store.ts`; tests con `chrome.storage` simulado | background | done |

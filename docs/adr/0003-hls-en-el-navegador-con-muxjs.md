@@ -15,11 +15,11 @@ reproducible. Hay que decidir cómo unir y convertir sin imponer una app externa
 - **No** se incluye `ffmpeg.wasm` (≈30 MB; pesa, complica la revisión de la tienda y la CSP) ni una app nativa.
 
 ## Alternativas consideradas
-- **ffmpeg.wasm:** más capaz (unir audio y video separados, otros códecs) pero muy pesado y lento. Se reevalúa para T-021 si `mux.js` no basta.
+- **ffmpeg.wasm:** más capaz (unir audio y video separados, otros códecs) pero muy pesado y lento. Reevaluado en T-021: no hizo falta (ver ADR-0006).
 - **App nativa + Native Messaging (como VDH):** potente, pero obliga a instalar algo y rompe el "solo una extensión".
 - **Escritura en streaming a disco (OPFS / File System Access):** evita el límite de memoria; queda como T-023.
 
 ## Consecuencias
 - Positivas: cero instalación extra, bundle pequeño, sin permisos adicionales.
-- Negativas / riesgos: videos muy largos o de varios GB pueden agotar la memoria; el audio HLS separado **no** se une (solo se baja el video y se avisa).
+- Negativas / riesgos: videos muy largos o de varios GB pueden agotar la memoria; el audio HLS separado se une desde T-021 con un muxer propio (ver [ADR-0006](0006-union-de-audio-y-video-hls-con-muxer-propio.md)); sigue sin `ffmpeg.wasm`.
 - Revertir: el motor está aislado en `hls.ts`/`hls-download.ts`/`transmux.ts`; cambiar el ensamblado no toca la UI.

@@ -56,6 +56,12 @@ Para lo que no se pueda reproducir con estos (live, DRM, audio separado), usa tu
 
 **Descarga**
 - [ ] HLS: descarga completa; el `.mp4` se reproduce **con audio**; tamaño plausible.
+- [ ] HLS con **audio separado** (master con `#EXT-X-MEDIA TYPE=AUDIO` con URI): el `.mp4` tiene sonido y la duración coincide con la del video. Pruébalo **en Chrome y también en PotPlayer o VLC**:
+      Chrome perdona archivos que otros reproductores no (el HE-AAC sin parche se oía a 13–20× en PotPlayer). Señal de alarma: un contador que avanza mucho más rápido que el reloj.
+- [ ] No aparecen entradas `init.mp4` de unos cientos de bytes en la lista de medios.
+- [ ] Un título con emojis (✔️, 🔥) se guarda sin ellos y sin espacios dobles.
+- [ ] En una pestaña de YouTube el popup muestra el aviso de sitio restringido, sin lista de medios ni botón Descargar.
+- [ ] Con los permisos reducidos (sin `tabs`/`activeTab`) el título de la página y el nombre del archivo siguen saliendo bien.
 - [ ] HLS con TS (mux.js) y con fMP4: ambos producen un `.mp4` reproducible.
 - [ ] mp4 directo con servidor con rangos: ve 3 conexiones en Network y el archivo abre bien.
 - [ ] Servidor sin rangos: cae a una conexión, con progreso, y se puede pausar.

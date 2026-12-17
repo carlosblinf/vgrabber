@@ -18,6 +18,9 @@ Qué hace hoy la extensión (versión 0.1.0) y cuáles son sus límites. Para el
   con `mux.js` (si falla se guarda como `.ts` con aviso). AES-128 se descifra con WebCrypto. La descarga
   corre en un offscreen document y su estado vive en el background, así que continúa si se cierra el
   popup y se refleja al reabrirlo.
+- **Audio HLS separado**: se descarga la rendición de audio elegida y se une al video en un solo `.mp4` (ver Limitaciones y [ADR-0006](adr/0006-union-de-audio-y-video-hls-con-muxer-propio.md)). Si la unión falla se guarda solo el video con aviso.
+- **Nombres**: el nombre base se sanea (caracteres inválidos de Windows → `_`, control/bidi/ancho cero fuera, nombres reservados, 120 caracteres) y **se eliminan los emojis** (✔️, 🔥, banderas…; se conservan ©, ® y ™, tildes y ñ). Un nombre que solo tenía emojis usa el por defecto.
+- **Segmentos `init.mp4`**: los recursos directos de menos de 50 KB detectados por la red no se listan (son segmentos de inicialización de HLS fMP4).
 - **Pausar / reanudar**: en cada descarga activa. En los motores propios (HLS y directo por rangos)
   pausar deja de tomar segmentos/trozos nuevos; los que están en vuelo terminan y todo lo ya descargado
   se conserva en memoria, así que al reanudar continúa sin repetir nada (la velocidad es 0 en pausa). En
