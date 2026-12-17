@@ -122,3 +122,25 @@ describe('títulos del player', () => {
     expect(defaultDirectBase('https://a.com/x/abc123.mp4', '', true)).toBe('abc123');
   });
 });
+
+describe('emojis en nombres de archivo', () => {
+  it('quita el ✔️ del título de un episodio y no deja espacios dobles', () => {
+    expect(sanitizeFilename('Against the Gods Episodio 18 ✔️ Subtitulado en Español | SeriesDonghua [1080p]')).toBe(
+      'Against the Gods Episodio 18 Subtitulado en Español _ SeriesDonghua [1080p]',
+    );
+  });
+  it('quita emojis sueltos, con variación, con tono de piel, banderas y teclas', () => {
+    expect(sanitizeFilename('🔥 Estreno 🇪🇸 👍🏽 ✔ ❤️ 1️⃣')).toBe('Estreno 1');
+  });
+  it('conserva tildes, ñ, ©, ®, ™, dígitos, # y el punto medio', () => {
+    expect(sanitizeFilename('Año 2 · Ep #5 © Estudio® Serie™')).toBe('Año 2 · Ep #5 © Estudio® Serie™');
+  });
+  it('un nombre que solo tenía emojis queda vacío (se usa el nombre por defecto)', () => {
+    expect(sanitizeFilename('✔️🔥')).toBe('');
+    expect(composeFilename('✔️🔥', 'mp4')).toBe('video.mp4');
+  });
+  it('también aplica a los nombres por defecto de HLS y a lo que teclea el usuario', () => {
+    expect(defaultHlsBase('Mi serie ✔️ Ep 3', '1080p')).toBe('Mi serie Ep 3 [1080p]');
+    expect(sanitizeBaseName('Mi ✔️ video', 'x')).toBe('Mi video');
+  });
+});

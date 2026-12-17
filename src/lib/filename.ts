@@ -7,12 +7,18 @@ const INVALID = /[<>:"/\\|?*]/g;
  * Evitan nombres que se ven distintos de lo que son (p. ej. RTL override).
  */
 const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+/**
+ * Emojis y símbolos pictográficos (p. ej. "✔️", "🔥", "🇪🇸", "👍🏽", "1️⃣"), con sus selectores de variación,
+ * modificadores de tono, banderas y marca de teclado. Se eliminan de los nombres de archivo.
+ * Se conservan ©, ® y ™ (son texto legítimo) y los dígitos, # y *.
+ */
+const EMOJI = /(?![©®™])\p{Extended_Pictographic}|[\p{Emoji_Modifier}\p{Regional_Indicator}︎️⃣]/gu;
 /** Nombres reservados de Windows (con o sin extensión). */
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 export const MAX_NAME_LENGTH = 120;
 
 export function sanitizeFilename(name: string): string {
-  const cleaned = name.replace(INVISIBLE, '').replace(INVALID, '_').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').replace(/[. ]+$/, '');
+  const cleaned = name.replace(INVISIBLE, '').replace(EMOJI, '').replace(INVALID, '_').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').replace(/[. ]+$/, '');
   let out = cleaned.slice(0, MAX_NAME_LENGTH).replace(/[. ]+$/, '');
   // "CON", "nul.algo"...: Windows los rechaza aunque lleven extensión.
   if (RESERVED.test(out.split('.')[0]?.trimEnd() ?? '')) out = `_${out}`;
