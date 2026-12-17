@@ -1,0 +1,20 @@
+node_modules
+.output
+.wxt
+*.log
+
+# entorno y secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# herramientas y SO
+coverage/
+.DS_Store
+Thumbs.db
+*.zip
+
+# Claude Code (ajustes personales)
+.claude/settings.local.json
