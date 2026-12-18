@@ -1,13 +1,11 @@
 # Política de privacidad — Video Grabber
 
-> **BORRADOR.** Antes de publicarla hay que completar el correo de contacto, alojarla en una URL pública
-> (p. ej. GitHub Pages) y revisarla con quien sea el publicador legal de la extensión. Ver T-013 en el [board](tasks/BOARD.md).
-
-_Última actualización: 2026-12-17_
+_Última actualización: 2026-12-18_
 
 ## Resumen
 
 Video Grabber **no recopila, almacena de forma permanente ni transmite ningún dato personal**. Todo ocurre en tu navegador.
+No hay servidores propios, cuentas, analítica ni publicidad.
 
 ## Qué datos toca la extensión y para qué
 
@@ -23,14 +21,20 @@ Video Grabber **no recopila, almacena de forma permanente ni transmite ningún d
 
 - No hay servidores propios ni cuentas.
 - No hay analítica, telemetría, publicidad ni rastreo.
-- No se vende ni comparte ningún dato con terceros.
+- No se vende ni se comparte ningún dato con terceros.
+- No se usan los datos para fines ajenos a la función de la extensión (detectar y descargar los medios que tú eliges), ni para publicidad, ni para evaluar tu solvencia o préstamos.
 - No se ejecuta código descargado de internet.
 - No se guarda nada con `storage.local` ni `storage.sync`.
+- Ninguna persona lee tus datos: no salen de tu navegador.
 
 ## Permisos
 
-Detalle y motivos en [architecture.md](architecture.md#5-permisos-del-manifest-y-por-qué). En resumen: se necesita observar
-la red de las pestañas (`webRequest` y acceso a todos los sitios) únicamente para encontrar los videos que tú estás viendo.
+- **Acceso a todos los sitios y observación de la red (`webRequest`):** únicamente para encontrar los videos que tú estás viendo en la pestaña. Las direcciones detectadas no salen de tu equipo.
+- **Descargas (`downloads`):** para guardar el archivo en tu carpeta de descargas.
+- **Almacenamiento (`storage`):** solo `storage.session`, temporal, para recordar la lista de la sesión actual.
+- **Documento fuera de pantalla (`offscreen`):** para ensamblar las descargas de streaming sin bloquear el navegador.
+
+Para evitar problemas con los términos de uso, la extensión no detecta ni descarga contenido de algunos sitios restringidos.
 
 ## Uso responsable
 
@@ -38,5 +42,5 @@ La extensión no elude el DRM. Descarga solo contenido que tengas derecho a guar
 
 ## Cambios y contacto
 
-Si esta política cambia, se actualizará aquí y en la ficha de la tienda.
-Contacto: **[correo de contacto por completar]**
+Si esta política cambia, se actualizará aquí y en la ficha de la tienda, con una nueva fecha.
+Contacto: [carlosblinf@gmail.com](mailto:carlosblinf@gmail.com)

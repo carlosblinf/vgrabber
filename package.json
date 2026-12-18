@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "postinstall": "wxt prepare",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "site": "node site/build.mjs"
   },
   "dependencies": {
     "mux.js": "^6.3.0",
