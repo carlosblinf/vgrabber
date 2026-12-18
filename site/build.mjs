@@ -12,13 +12,16 @@ const REPO_URL =
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'site', 'dist');
 
-function page({ lang, title, css, body }) {
+function page({ lang, title, css, body, assets = css.replace(/style\.css$/, '') }) {
   return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
+<link rel="icon" href="${assets}icon.svg" type="image/svg+xml">
+<link rel="icon" href="${assets}favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="${assets}apple-touch-icon.png">
 <link rel="stylesheet" href="${css}">
 </head>
 <body>
@@ -42,6 +45,17 @@ mkdirSync(dist, { recursive: true });
 write('style.css', readFileSync(join(root, 'site', 'style.css')));
 write('.nojekyll', '');
 
+const assets = [
+  ['store/icon.svg', 'icon.svg'],
+  ['public/icon/32.png', 'favicon-32.png'],
+  ['public/icon/128.png', 'apple-touch-icon.png'],
+];
+for (const [src, out] of assets) {
+  const srcFile = join(root, src);
+  if (!existsSync(srcFile)) throw new Error(`Missing input: ${src}`);
+  write(out, readFileSync(srcFile));
+}
+
 const repoLink = REPO_URL ? `<li><a href="${escapeHtml(REPO_URL)}">Código fuente / Source code</a></li>\n` : '';
 write(
   'index.html',
@@ -49,7 +63,7 @@ write(
     lang: 'es',
     title: 'Video Grabber',
     css: 'style.css',
-    body: `<h1>Video Grabber</h1>
+    body: `<div class="brand"><img src="icon.svg" alt="" width="64" height="64"><h1>Video Grabber</h1></div>
 <p>Video Grabber detecta y descarga los videos y audios de la pestaña actual de Chrome. Todo ocurre de forma local en tu navegador, sin servidores propios ni telemetría.</p>
 <ul class="links">
 <li><a href="privacy/">Política de privacidad</a></li>

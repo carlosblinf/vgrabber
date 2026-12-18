@@ -19,3 +19,6 @@ th { background: var(--code); }
 .links li { margin: 0.4rem 0; }
 footer { margin-top: 3rem; color: var(--muted); font-size: 0.9rem; }
 @media (max-width: 480px) { main { padding: 1.25rem 1rem 3rem; } th, td { padding: 0.4rem; } }
+.brand { display: flex; align-items: center; gap: 1rem; }
+.brand h1 { margin: 0; }
+.brand img { flex: none; }

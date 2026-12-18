@@ -33,7 +33,7 @@ Orden recomendado. Detalle de la publicación: [chrome-web-store.md](../chrome-w
 
 | ID | Tarea | Capa | Estado | Depende de | Notas |
 |---|---|---|---|---|---|
-| T-013 | Publicar la política de privacidad en una URL pública y añadir correo de contacto | docs | doing | — | Política final es/en con correo y sitio estático (`site/`, `npm run site`, workflow `pages.yml`) listos. URL prevista: https://carlosblinf.github.io/vgrabber/privacy/. Falta: crear el repo público `carlosblinf/vgrabber`, subir, activar Pages (Source: GitHub Actions) y poner la URL en la ficha |
+| T-013 | Publicar la política de privacidad en una URL pública y añadir correo de contacto | docs | done | — | Política final es/en con correo y sitio estático (`site/`, `npm run site`, workflow `pages.yml`) listos. URL prevista: https://carlosblinf.github.io/vgrabber/privacy/. Publicada y verificada (200) el 2026-12-18. |
 | T-015 | Tests del **cableado** de `background.ts` (handlers `engine*`, `checkStalls`, `launch`, `retryDownload`, `clearFinished`, `reconcile`) y de `offscreen/main.ts` (`run`, retención); atomicidad de lectura-escritura en los handlers con caché fría. Ya hay tests de media-store, protocolo del offscreen, `engine-events`, `watchdog` y los motores | background | todo | T-010a | Huecos listados en los hallazgos |
 | T-016 | Internacionalización es/en con `chrome.i18n` (ficha y UI) | ui | todo | — | Opcional pero recomendable para audiencia pública |
 | T-017 | Release 0.1.0: versión, CHANGELOG, `npm run zip`, probar el zip en un perfil limpio de Chrome, tag | repo | todo | T-010a…c, T-011…T-014 | Checklist en la guía de la tienda |

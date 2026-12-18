@@ -11,7 +11,7 @@ y el panel de desarrollador.
 | Revisión de código independiente | hecha; bloqueantes resueltos en T-010 (APPROVED en la ronda 2); quedan pruebas manuales | T-007, T-010 |
 | Iconos 16/32/48/128 en el manifest | hechos (`public/icon`); diseño aprobado | T-011 |
 | Capturas de pantalla y tile promocional | generadas en `store/out` (3 capturas 1280×800, tile 440×280, marquee 1400×560); diseño aprobado | T-011 |
-| Política de privacidad en una URL pública | texto final (es/en) con correo; sitio listo en `site/`; falta publicar el repo y activar Pages | T-013 |
+| Política de privacidad en una URL pública | publicada: https://carlosblinf.github.io/vgrabber/privacy/ | T-013 |
 | Lista de sitios restringidos (YouTube…) | hecha (`src/lib/restricted-sites.ts`); falta probar en Chrome | T-012, [ADR-0005](adr/0005-permisos-y-politica-de-contenido.md) |
 | Justificaciones de permisos | `tabs`/`activeTab` quitados; textos abajo | T-014 |
 | Tests de la orquestación | falta | T-015 |
